@@ -1,0 +1,40 @@
+2025-05-28 20:27:36,257 - app.database - ERROR - database.py:50 - Database connection attempt 1 failed: 'DatabaseManager' object has no attribute 'connection'
+2025-05-28 20:27:37,263 - app.database - ERROR - database.py:50 - Database connection attempt 2 failed: 'DatabaseManager' object has no attribute 'connection'
+2025-05-28 20:27:39,265 - app.database - ERROR - database.py:50 - Database connection attempt 3 failed: 'DatabaseManager' object has no attribute 'connection'
+2025-05-28 20:27:42,271 - app.database - ERROR - database.py:50 - Database connection attempt 4 failed: 'DatabaseManager' object has no attribute 'connection'
+2025-05-28 20:27:46,275 - app.database - ERROR - database.py:50 - Database connection attempt 5 failed: 'DatabaseManager' object has no attribute 'connection'
+2025-05-28 20:27:46,276 - app.database - ERROR - database.py:53 - Max retries reached, falling back to SQLite
+2025-05-28 20:27:46,278 - __main__ - ERROR - start_dev.py:89 - Failed to start server: 'DatabaseManager' object has no attribute 'connection'
+2025-06-02 00:36:14,092 - app.blockchain - ERROR - blockchain.py:942 - Error in progressive difficulty adjustment: Unknown format code 'f' for object of type 'str'
+2025-06-02 01:03:29,869 - app.blockchain - ERROR - blockchain.py:942 - Error in progressive difficulty adjustment: 'float' object is not subscriptable
+2025-06-02 01:13:26,383 - api - ERROR - api.py:788 - Error sending transaction: EnhancedMempool.add_transaction() takes from 2 to 3 positional arguments but 5 were given
+2025-06-02 01:16:53,754 - app.crypto_utils - ERROR - crypto_utils.py:395 - Error verifying proof: Expecting value: line 1 column 1 (char 0)
+2025-06-02 01:18:10,871 - app.crypto_utils - ERROR - crypto_utils.py:395 - Error verifying proof: Expecting value: line 1 column 1 (char 0)
+2025-06-02 10:26:08,093 - app.blockchain - ERROR - blockchain.py:942 - Error in progressive difficulty adjustment: 'float' object is not subscriptable
+2025-06-02 10:35:49,034 - app.crypto_utils - ERROR - crypto_utils.py:57 - WIF conversion error: Invalid character '0'
+2025-06-02 10:35:49,034 - app.wallet - ERROR - wallet.py:117 - Proof regeneration error: Invalid character '0'
+2025-06-02 10:36:10,598 - app.crypto_utils - ERROR - crypto_utils.py:57 - WIF conversion error: Invalid character '0'
+2025-06-02 10:36:10,598 - app.wallet - ERROR - wallet.py:117 - Proof regeneration error: Invalid character '0'
+2025-06-02 10:52:15,506 - app.blockchain - ERROR - blockchain.py:942 - Error in progressive difficulty adjustment: 'float' object is not subscriptable
+2025-06-02 10:56:49,216 - app.crypto_utils - ERROR - crypto_utils.py:395 - Error verifying proof: Expecting value: line 1 column 1 (char 0)
+2025-06-02 19:32:04,754 - app.p2p_network - ERROR - p2p_network.py:298 - Receive message error: Message too large: 1195725856
+2025-06-02 19:32:04,754 - app.p2p_network - ERROR - p2p_network.py:234 - Peer connection error: Message too large: 1195725856
+2025-06-02 19:34:09,534 - app.p2p_network - ERROR - p2p_network.py:298 - Receive message error: Message too large: 1195725856
+2025-06-02 19:34:09,535 - app.p2p_network - ERROR - p2p_network.py:234 - Peer connection error: Message too large: 1195725856
+2025-06-02 19:34:10,691 - app.p2p_network - ERROR - p2p_network.py:298 - Receive message error: Message too large: 1195725856
+2025-06-02 19:34:10,692 - app.p2p_network - ERROR - p2p_network.py:234 - Peer connection error: Message too large: 1195725856
+2025-06-02 19:34:55,307 - app.blockchain - ERROR - blockchain.py:966 - Error in progressive difficulty adjustment: 'float' object is not subscriptable
+2025-06-02 19:41:57,848 - app.blockchain - ERROR - blockchain.py:711 - Authentication error: invalid literal for int() with base 10: 'proofs'
+2025-06-02 19:43:03,322 - app.blockchain - ERROR - blockchain.py:711 - Authentication error: invalid literal for int() with base 10: 'proofs'
+2025-06-02 19:44:26,871 - app.crypto_utils - ERROR - crypto_utils.py:395 - Error verifying proof: Expecting value: line 1 column 1 (char 0)
+2025-06-02 19:45:17,941 - app.crypto_utils - ERROR - crypto_utils.py:395 - Error verifying proof: Expecting value: line 1 column 1 (char 0)
+2025-06-02 19:53:37,894 - app.blockchain - ERROR - blockchain.py:966 - Error in progressive difficulty adjustment: 'float' object is not subscriptable
+2025-06-02 19:53:47,597 - app.blockchain - ERROR - blockchain.py:966 - Error in progressive difficulty adjustment: 'float' object is not subscriptable
+2025-06-02 19:53:59,062 - app.blockchain - ERROR - blockchain.py:966 - Error in progressive difficulty adjustment: 'float' object is not subscriptable
+2025-06-02 19:57:08,743 - app.crypto_utils - ERROR - crypto_utils.py:395 - Error verifying proof: Expecting value: line 1 column 1 (char 0)
+2025-06-02 19:58:52,064 - app.crypto_utils - ERROR - crypto_utils.py:395 - Error verifying proof: Expecting value: line 1 column 1 (char 0)
+2025-06-02 20:00:57,107 - app.crypto_utils - ERROR - crypto_utils.py:395 - Error verifying proof: Expecting value: line 1 column 1 (char 0)
+2025-06-02 20:22:40,951 - app.blockchain - ERROR - blockchain.py:966 - Error in progressive difficulty adjustment: 'float' object is not subscriptable
+2025-06-02 20:35:03,082 - app.blockchain - ERROR - blockchain.py:966 - Error in progressive difficulty adjustment: 'float' object is not subscriptable
+2025-06-02 21:05:50,515 - app.blockchain - ERROR - blockchain.py:981 - Error in progressive difficulty adjustment: 'float' object is not subscriptable
+2025-06-02 22:55:15,837 - app.blockchain - ERROR - blockchain.py:981 - Error in progressive difficulty adjustment: 'float' object is not subscriptable

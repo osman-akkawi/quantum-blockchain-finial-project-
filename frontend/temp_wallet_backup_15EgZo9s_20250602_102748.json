@@ -1,0 +1,15 @@
+{
+  "wallet_type": "5D_Quantum_Wallet",
+  "version": "1.0",
+  "timestamp": 1748849268.287671,
+  "address": "15EgZo9sn9GRwXymZPtpL1jX2R2E976mH7",
+  "wif": "6be0466be206a652b5095eb8dc54077838fbca66c4d61479a7dcc3d75588bcb6",
+  "proofs": {
+    "1": "",
+    "2": "",
+    "3": "",
+    "4": "",
+    "5": ""
+  },
+  "backup_created": "2025-06-02T10:27:48.287673"
+}

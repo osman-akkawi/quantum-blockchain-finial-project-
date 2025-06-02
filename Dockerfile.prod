@@ -1,0 +1,81 @@
+# Multi-stage build for production
+FROM python:3.11-slim-bullseye AS builder
+
+# Install build dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc \
+    g++ \
+    libpq-dev \
+    libssl-dev \
+    libffi-dev \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create virtual environment
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
+# Copy requirements and install dependencies
+COPY requirements.txt .
+RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
+    pip install --no-cache-dir -r requirements.txt
+
+# Production image
+FROM python:3.11-slim-bullseye
+
+# Install runtime dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libpq5 \
+    curl \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create non-root user
+RUN groupadd -r blockchain && useradd -r -g blockchain -u 1000 blockchain
+
+# Copy virtual environment from builder
+COPY --from=builder /opt/venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
+# Set working directory
+WORKDIR /app
+
+# Copy application code
+COPY --chown=blockchain:blockchain . .
+
+# Create necessary directories
+RUN mkdir -p logs data tmp && \
+    chown -R blockchain:blockchain /app && \
+    chmod -R 755 /app
+
+# Security hardening
+RUN chmod 700 /app/data && \
+    chmod 700 /app/logs && \
+    find /app -name "*.py" -exec chmod 644 {} \; && \
+    find /app -name "*.sh" -exec chmod 755 {} \;
+
+# Switch to non-root user
+USER blockchain
+
+# Expose ports
+EXPOSE 5000 8333 9090
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:5000/health || exit 1
+
+# Run with gunicorn
+CMD ["gunicorn", \
+     "--bind", "0.0.0.0:5000", \
+     "--workers", "4", \
+     "--worker-class", "gevent", \
+     "--worker-connections", "1000", \
+     "--max-requests", "10000", \
+     "--max-requests-jitter", "1000", \
+     "--timeout", "30", \
+     "--keepalive", "5", \
+     "--log-level", "info", \
+     "--access-logfile", "-", \
+     "--error-logfile", "-", \
+     "--statsd-host", "localhost:8125", \
+     "main:app"]

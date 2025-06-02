@@ -1,0 +1,207 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: blockchain
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: blockchain-config
+  namespace: blockchain
+data:
+  ENV: "production"
+  DB_ENGINE: "postgres"
+  DB_HOST: "postgres-service"
+  DB_PORT: "5432"
+  DB_NAME: "blockchain_prod"
+  REDIS_HOST: "redis-service"
+  REDIS_PORT: "6379"
+  ENABLE_METRICS: "true"
+  METRICS_PORT: "9090"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: blockchain-secrets
+  namespace: blockchain
+type: Opaque
+data:
+  JWT_SECRET: <base64-encoded-secret>
+  DB_PASSWORD: <base64-encoded-password>
+  REDIS_PASSWORD: <base64-encoded-password>
+  ADMIN_PASSWORD: <base64-encoded-password>
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: blockchain-app
+  namespace: blockchain
+  labels:
+    app: blockchain
+    component: api
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: blockchain
+      component: api
+  template:
+    metadata:
+      labels:
+        app: blockchain
+        component: api
+    spec:
+      serviceAccountName: blockchain-sa
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+      - name: blockchain-app
+        image: quantum-blockchain:latest
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 5000
+          name: api
+        - containerPort: 8333
+          name: p2p
+        - containerPort: 9090
+          name: metrics
+        env:
+        - name: NODE_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: POD_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        envFrom:
+        - configMapRef:
+            name: blockchain-config
+        - secretRef:
+            name: blockchain-secrets
+        resources:
+          requests:
+            cpu: 1000m
+            memory: 2Gi
+          limits:
+            cpu: 2000m
+            memory: 4Gi
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 5000
+          initialDelaySeconds: 30
+          periodSeconds: 30
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 5000
+          initialDelaySeconds: 10
+          periodSeconds: 10
+        volumeMounts:
+        - name: data
+          mountPath: /app/data
+        - name: logs
+          mountPath: /app/logs
+        - name: certs
+          mountPath: /app/certs
+          readOnly: true
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: blockchain-data-pvc
+      - name: logs
+        persistentVolumeClaim:
+          claimName: blockchain-logs-pvc
+      - name: certs
+        secret:
+          secretName: blockchain-certs
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: blockchain-service
+  namespace: blockchain
+spec:
+  selector:
+    app: blockchain
+    component: api
+  ports:
+  - name: api
+    port: 5000
+    targetPort: 5000
+  - name: p2p
+    port: 8333
+    targetPort: 8333
+  - name: metrics
+    port: 9090
+    targetPort: 9090
+  type: ClusterIP
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: blockchain-hpa
+  namespace: blockchain
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: blockchain-app
+  minReplicas: 3
+  maxReplicas: 10
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: blockchain-pdb
+  namespace: blockchain
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: blockchain
+      component: api
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: blockchain-ingress
+  namespace: blockchain
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    nginx.ingress.kubernetes.io/rate-limit: "100"
+spec:
+  tls:
+  - hosts:
+    - blockchain.example.com
+    secretName: blockchain-tls
+  rules:
+  - host: blockchain.example.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: blockchain-service
+            port:
+              number: 5000

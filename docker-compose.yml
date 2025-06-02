@@ -1,0 +1,57 @@
+version: '3.8'
+
+services:
+  blockchain:
+    build: .
+    container_name: quantum_blockchain
+    ports:
+      - "5000:5000"  # API
+      - "8333:8333"  # P2P
+      - "9090:9090"  # Metrics
+    environment:
+      - BLOCKCHAIN_ENV=production
+      - DB_ENGINE=postgres
+      - DB_HOST=postgres
+      - DB_USER=blockchain
+      - DB_PASSWORD=secure_password
+      - DB_NAME=quantum_blockchain
+      - REDIS_HOST=redis
+      - AUTO_MINE=True
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+    depends_on:
+      - postgres
+      - redis
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: quantum_postgres
+    environment:
+      - POSTGRES_USER=blockchain
+      - POSTGRES_PASSWORD=secure_password
+      - POSTGRES_DB=quantum_blockchain
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: quantum_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
