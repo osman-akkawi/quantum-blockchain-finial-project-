@@ -1,452 +1,106 @@
-# Blockchain Application - Production Ready
+# Quantum Ledger v2
 
-A secure, scalable blockchain implementation with enhanced mining algorithms, comprehensive security features, and production-ready deployment configurations.
+A multi-node development testnet with a React wallet and explorer, a Node.js ledger, ML-DSA-65 payment signatures and ML-KEM-768 encrypted payment memos.
 
-## 🚀 Features
+## Run on a Windows laptop
 
-### Core Blockchain Features
-- **ASIC-Resistant Mining**: Memory-hard proof-of-work using Scrypt
-- **Progressive Difficulty Adjustment**: Dynamic difficulty scaling
-- **Consensus Engine**: Robust blockchain validation and fork resolution
-- **P2P Network**: Distributed peer-to-peer communication
-- **Transaction Mempool**: Efficient transaction management
-- **Wallet System**: Secure wallet creation and management
+Extract the ZIP. Install Node.js 24.22.3 or later. Open **Start-Quantum.cmd** in the extracted project folder. The first run uses internet access to install dependencies. When the console lists three connected nodes, open http://127.0.0.1:4173. The other two explorers use ports 4174 and 4175. Each node keeps its own SQLite data under `data/testnet-3/laptop`. Press Ctrl+C to shut them down. This setup binds to loopback.
 
-### Security Features
-- **JWT Authentication**: Secure API access with token-based auth
-- **Rate Limiting**: Protection against abuse and DDoS
-- **Input Validation**: Comprehensive data sanitization
-- **Security Headers**: CORS, CSP, HSTS, and more
-- **Audit Logging**: Complete security event tracking
-- **SSL/TLS Support**: End-to-end encryption
+For the same local cluster on Linux or macOS, run `npm ci`, `npm run build` and `npm run laptop`.
 
-### Production Features
-- **Health Monitoring**: Comprehensive system health checks
-- **Metrics Collection**: Performance and system metrics
-- **Database Pooling**: Optimized database connections
-- **Error Handling**: Robust error management and logging
-- **Docker Support**: Containerized deployment
-- **Load Balancing**: Nginx reverse proxy with SSL termination
+## Hosted verification from one laptop
 
-## 📋 Prerequisites
+The included GitHub Actions workflow runs the build, unit and integration tests, three-process network exercise and Chromium wallet flow in Linux and Windows jobs. A separate Windows job receives the two signed blocks produced by the Linux job and independently replays them. The jobs exchange an artifact. They do not establish a live peer connection between hosted machines.
 
-### System Requirements
-- **OS**: Linux (Ubuntu 20.04+ recommended) or Windows with WSL2
-- **Memory**: Minimum 4GB RAM (8GB+ recommended)
-- **Storage**: 20GB+ available space
-- **CPU**: 2+ cores recommended
+To use it, put the **contents** of this project directory at the repository root, including `.github/workflows/ledger-tests.yml` on the default branch. Open **Actions → Ledger verification → Run workflow**. Standard hosted runners are free for public repositories; private repositories use the account's included usage and billing settings. The archive contains the current project. Keep generated `data` and wallet backups outside Git.
 
-### Software Dependencies
-- **Docker**: 20.10+
-- **Docker Compose**: 2.0+
-- **OpenSSL**: For SSL certificate generation
-- **curl**: For health checks and testing
+## Run
 
-## 🛠️ Installation
+Install Node.js 24.22.3 or newer, then run:
 
-### 1. Clone Repository
-```bash
-git clone <repository-url>
-cd blockchain-app
+```sh
+npm ci
+npm run build
+npm start
 ```
 
-### 2. Environment Configuration
-```bash
-# Copy production environment template
-cp .env.production .env
+Open http://127.0.0.1:4173. Create a wallet, export its encrypted backup and mine a test block for 5,000 QL. Create a second wallet in a separate tab, copy its address and download its contact card. In the funded wallet, enter the recipient and amount. If you add a memo, attach the recipient’s contact card. Review, sign and broadcast. Mine another block to confirm the payment. Open the Explorer to inspect the block or the recipient wallet to decrypt its memo.
 
-# Edit environment variables (CRITICAL - Change all default passwords!)
-nano .env
+The node binds to loopback by default. Set `PORT` and `LEDGER_DIR` for a second instance. Each running node needs a separate ledger directory. Configure `PEERS` as a comma-separated list of HTTP(S) origins for automatic chain synchronization and outgoing payment relay. For example, with the first node already running:
+
+```sh
+PORT=4174 LEDGER_DIR=data/replica DEMO_MINING=0 PEERS=http://127.0.0.1:4173 npm start
 ```
 
-### 3. SSL Certificates
+Nodes verify branch candidates independently and select the chain with the most cumulative work. Work per block varies as difficulty retargets. Equal-work branches resolve to the lower tip hash. After a reorganization, still-valid displaced payments re-enter the local mempool. The one-time migration from numbered JSON files validates the old chain before writing it to SQLite. SQLite commits each fork change atomically, and the node replays the canonical chain on restart. The SQLite transaction records canonical blocks and the corresponding mempool together. On startup the node verifies saved pending payments. Configured peers retry propagation of pending payments after reconnection. Nodes can validate blocks beyond the former 2,000-block test limit. All peers must use the same network version. The archived Python chain and legacy WIF backups are incompatible with this network.
 
-#### Option A: Self-Signed (Development/Testing)
-```bash
-mkdir -p certs
-openssl req -x509 -newkey rsa:4096 -keyout certs/key.pem -out certs/cert.pem \
-    -days 365 -nodes -subj "/C=US/ST=State/L=City/O=Organization/CN=localhost"
-chmod 600 certs/key.pem
-chmod 644 certs/cert.pem
+The manual `npm run sync -- SOURCE TARGET` command still transfers extensions of a shared chain. Configure automatic peers to resolve divergent chains.
+
+## Receiving addresses
+
+Open a fresh receiving address by number in the wallet. Share that address or its contact card with the payer. The same encrypted root backup and receiving number restore the address, decryption key and signing key on another device. Use a different number for different payers and keep a private record of the numbers used. The ledger does not carry a derivation link to the main address. Amounts, payment addresses and transfers between them remain public, and traffic or timing can still correlate activity.
+
+## Five dimensions
+
+| Dimension | Control |
+| --- | --- |
+| Knowledge | A passphrase derives an AES-256-GCM backup key using PBKDF2-SHA-256 and a random salt. |
+| Temporal | A signed expiry height limits the period during which a payment can enter the chain. |
+| Network | The network ID is bound to the wallet address, signing domain and block hash. |
+| Behavioral | The user reviews the payment in the wallet before local signing. |
+| Contextual | The signature commits to the recipient, amount, nonce, expiry and optional encrypted memo. |
+
+The five controls address different risks. They are not five independent factors. Signing keys are generated on-device, held in memory and omitted from node requests. An encrypted backup is required to recover a wallet after closing or refreshing its tab.
+
+## Verification and limits
+
+```sh
+npm test
+npx playwright-core install chromium --only-shell
+npm run test:browser
 ```
 
-#### Option B: Let's Encrypt (Production)
-```bash
-# Install certbot
-sudo apt-get install certbot
+Set `CHROMIUM_PATH` if testing with an existing Chromium executable. The browser test runs against its own local node and disposable wallets.
 
-# Generate certificates
-sudo certbot certonly --standalone -d yourdomain.com
+Transaction amounts, addresses and block history are public. Memo contents are encrypted. Fresh receiving addresses reduce reuse, and on-chain flows and network metadata can still link activity. The demo uses retargeting test difficulty and configured peers. It has no open peer discovery, post-quantum peer transport, shielded balances or external security audit. Use test funds only. Run the wallet locally from trusted source or from a trusted HTTPS origin.
 
-# Copy certificates
-sudo cp /etc/letsencrypt/live/yourdomain.com/fullchain.pem certs/cert.pem
-sudo cp /etc/letsencrypt/live/yourdomain.com/privkey.pem certs/key.pem
-sudo chown $USER:$USER certs/*.pem
-chmod 600 certs/key.pem
+A future shielded protocol must prove spend authorization, value conservation, output range and duplicate-spend prevention without opening payment values. The ledger and wallet would also need encrypted note delivery and independently reviewed proof and commitment assumptions. [MatRiCT+ research](https://doi.org/10.1109/SP46214.2022.9833655) and the [Post-Quantum Zcash research](https://zcash.github.io/pqzcash/index.html) are references for evaluating this work.
+
+## Operations and recovery
+
+- `GET /api/health` reports the height of the running node after successful ledger replay.
+- The Explorer searches by block height, confirmed payment ID or address, and can page back through earlier blocks.
+- Set `DEMO_MINING=0` when the UI should omit the demo mining endpoint. A separate process can still mine valid blocks on the test network. It needs a public receiving address and never touches the receiving wallet key.
+
+```sh
+npm run mine -- http://127.0.0.1:4173 YOUR_QL_ADDRESS 2
+npm run snapshot -- backup data/testnet-3/blocks snapshots/first
+npm run snapshot -- restore snapshots/first restored-blocks
 ```
 
-### 4. Deploy Application
-```bash
-# Make deployment script executable
-chmod +x deploy.sh
+Create the snapshots parent directory before the backup. The backup and restore commands each require a fresh destination directory. Backups use SQLite's online backup and restore verifies the saved checksum, SQLite integrity and ledger replay. These snapshots contain chain state. Keep encrypted wallet backups separately.
 
-# Run production deployment
-./deploy.sh
+For a staging container, the included Dockerfile runs as a non-root user and ships the Vite build with the Node service:
+
+```sh
+docker build -t quantum-ledger-staging .
+docker run --rm -p 127.0.0.1:4173:4173 -v quantum-ledger:/app/data quantum-ledger-staging
 ```
 
-## 🔧 Configuration
+See [Release assessment](RELEASE.md) for the original archive comparison and launch blockers.
 
-### Critical Environment Variables
+## Repeat the network and interoperability tests
 
-| Variable | Description | Example |
-|----------|-------------|----------|
-| `JWT_SECRET` | JWT signing secret (32+ chars) | `your-super-secure-jwt-secret-key` |
-| `DB_PASSWORD` | PostgreSQL password | `secure-db-password-123` |
-| `REDIS_PASSWORD` | Redis password | `secure-redis-password-456` |
-| `ADMIN_PASSWORD` | Admin user password | `secure-admin-password-789` |
-| `CORS_ORIGINS` | Allowed CORS origins | `https://yourdomain.com` |
+Run `npm test` and `npm run test:network` on Node.js 24.22.3 or later with support for ML-DSA and ML-KEM in node:crypto. The network test launches three isolated processes on loopback with separate SQLite directories, uses disposable wallets, stops processes with SIGKILL, and checks balances, nonces and transaction lookups after recovery. The interoperability test compares wallet operations with Node's native OpenSSL implementation. The browser suite runs with `npm run test:browser` and a Playwright Chromium installation or CHROMIUM_PATH. Local results are recorded in TEST-RESULTS.md.
 
-### Security Configuration
+## Wallet keys and continuous mining
 
-| Variable | Description | Default |
-|----------|-------------|----------|
-| `ENABLE_HTTPS` | Enable HTTPS | `true` |
-| `SESSION_TIMEOUT` | Session timeout (seconds) | `3600` |
-| `MAX_LOGIN_ATTEMPTS` | Max failed login attempts | `5` |
-| `LOCKOUT_DURATION` | Account lockout duration | `900` |
-| `RATE_LIMIT_PER_MINUTE` | API rate limit | `60` |
+Open Wallet and use Wallet keys to view the public signing key or temporarily reveal the private signing key of the selected address. The private key hides after 30 seconds or when the window loses focus.
 
-### Blockchain Configuration
+Use Start mining and Stop mining in the Wallet. Closing the Wallet screen or switching the account stops the browser worker. The independent miner supports `npm run mine -- http://127.0.0.1:4173 YOUR_QL_ADDRESS --continuous`. Stop it with Ctrl+C.
 
-| Variable | Description | Default |
-|----------|-------------|----------|
-| `MINING_REWARD` | Block mining reward | `50` |
-| `BLOCK_TIME` | Target block time (seconds) | `600` |
-| `DIFFICULTY_ADJUSTMENT_INTERVAL` | Blocks between difficulty adjustment | `2016` |
-| `MAX_BLOCK_SIZE` | Maximum block size (bytes) | `1048576` |
-| `MEMPOOL_MAX_SIZE` | Maximum mempool transactions | `10000` |
+## Node controls
 
-## 🚀 Deployment
+Set `SERVE_WALLET=0` to run an API-only node. This lets the operator exclude wallet JavaScript from that node's HTTP responses. A wallet from a trusted distribution still needs a trusted same-origin API gateway when served separately. Set `TLS_KEY_FILE` and `TLS_CERT_FILE` together to enable direct HTTPS, or terminate TLS at an authorized reverse proxy. Manage certificate issuance and renewal separately. Transport TLS authenticates the server by certificate. Peer membership currently remains configured by origin, with no client certificate or peer identity enforcement.
 
-### Production Deployment
-
-1. **Prepare Environment**
-   ```bash
-   # Ensure all prerequisites are installed
-   ./deploy.sh --check-only
-   ```
-
-2. **Deploy Application**
-   ```bash
-   # Full production deployment
-   ./deploy.sh
-   ```
-
-3. **Verify Deployment**
-   ```bash
-   # Check service status
-   docker-compose -f docker-compose.prod.yml ps
-   
-   # Test health endpoint
-   curl -k https://localhost/health
-   ```
-
-### Manual Deployment Steps
-
-If you prefer manual deployment:
-
-```bash
-# 1. Build and start services
-docker-compose -f docker-compose.prod.yml up -d --build
-
-# 2. Check logs
-docker-compose -f docker-compose.prod.yml logs -f
-
-# 3. Test connectivity
-curl -k https://localhost/health
-```
-
-## 📊 Monitoring
-
-### Health Checks
-
-- **Application Health**: `GET /health`
-- **Database Status**: Included in health response
-- **Redis Status**: Included in health response
-- **System Resources**: CPU, memory, disk usage
-
-### Logs
-
-Logs are stored in the `./logs` directory:
-
-- `blockchain.log`: General application logs
-- `errors.log`: Error logs
-- `security.log`: Security events
-- `audit.log`: User actions and API calls
-- `performance.log`: Performance metrics
-
-### Metrics
-
-Metrics are available at:
-- Prometheus format: `GET /metrics`
-- JSON format: `GET /api/metrics`
-
-## 🔒 Security
-
-### Security Features
-
-1. **Authentication & Authorization**
-   - JWT-based authentication
-   - Role-based access control
-   - Session management
-
-2. **Network Security**
-   - HTTPS/TLS encryption
-   - CORS protection
-   - Rate limiting
-   - DDoS protection
-
-3. **Data Protection**
-   - Input validation and sanitization
-   - SQL injection prevention
-   - XSS protection
-   - CSRF protection
-
-4. **Infrastructure Security**
-   - Container security
-   - Non-root user execution
-   - Resource limits
-   - Security headers
-
-### Security Best Practices
-
-1. **Change Default Passwords**
-   ```bash
-   # Generate secure passwords
-   openssl rand -base64 32  # For JWT_SECRET
-   openssl rand -base64 24  # For other passwords
-   ```
-
-2. **Regular Updates**
-   ```bash
-   # Update dependencies
-   pip install --upgrade -r requirements.txt
-   
-   # Update Docker images
-   docker-compose pull
-   ```
-
-3. **Monitor Security Logs**
-   ```bash
-   # Watch security events
-   tail -f logs/security.log
-   
-   # Check for failed login attempts
-   grep "LOGIN_FAILURE" logs/security.log
-   ```
-
-4. **SSL Certificate Renewal**
-   ```bash
-   # Check certificate expiration
-   openssl x509 -enddate -noout -in certs/cert.pem
-   
-   # Renew Let's Encrypt certificates
-   sudo certbot renew
-   ```
-
-## 🔧 API Documentation
-
-### Authentication
-
-```bash
-# Login to get JWT token
-curl -X POST https://localhost/api/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"username":"admin","password":"your-password"}'
-
-# Use token in subsequent requests
-curl -H "Authorization: Bearer <token>" https://localhost/api/blockchain/info
-```
-
-### Core Endpoints
-
-| Endpoint | Method | Description | Auth Required |
-|----------|--------|-------------|---------------|
-| `/health` | GET | System health check | No |
-| `/api/auth/login` | POST | User authentication | No |
-| `/api/blockchain/info` | GET | Blockchain information | No |
-| `/api/blocks` | GET | Get blocks with pagination | No |
-| `/api/wallet/create` | POST | Create new wallet | Yes |
-| `/api/transactions/send` | POST | Send transaction | Yes |
-| `/api/mining/start` | POST | Start mining | Yes |
-| `/api/mining/stop` | POST | Stop mining | Yes |
-
-### Example API Calls
-
-```bash
-# Get blockchain info
-curl https://localhost/api/blockchain/info
-
-# Get recent blocks
-curl https://localhost/api/blocks?limit=10
-
-# Send transaction (requires auth)
-curl -X POST https://localhost/api/transactions/send \
-  -H "Authorization: Bearer <token>" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "from_address": "sender_address",
-    "to_address": "recipient_address",
-    "amount": 10.5,
-    "private_key": "sender_private_key"
-  }'
-```
-
-## 🛠️ Maintenance
-
-### Backup
-
-```bash
-# Manual backup
-mkdir -p backups
-timestamp=$(date +%Y%m%d_%H%M%S)
-
-# Backup database
-docker-compose -f docker-compose.prod.yml exec postgres pg_dump \
-  -U blockchain_user blockchain_prod > backups/db_backup_$timestamp.sql
-
-# Backup application data
-tar -czf backups/data_backup_$timestamp.tar.gz data/
-```
-
-### Updates
-
-```bash
-# Update application
-git pull origin main
-./deploy.sh
-
-# Update dependencies only
-docker-compose -f docker-compose.prod.yml build --no-cache
-docker-compose -f docker-compose.prod.yml up -d
-```
-
-### Troubleshooting
-
-```bash
-# Check service status
-docker-compose -f docker-compose.prod.yml ps
-
-# View logs
-docker-compose -f docker-compose.prod.yml logs -f [service_name]
-
-# Restart services
-docker-compose -f docker-compose.prod.yml restart
-
-# Check resource usage
-docker stats
-
-# Test database connection
-docker-compose -f docker-compose.prod.yml exec postgres \
-  psql -U blockchain_user -d blockchain_prod -c "SELECT version();"
-```
-
-## 📈 Performance Tuning
-
-### Database Optimization
-
-```sql
--- Connect to database
-psql -U blockchain_user -d blockchain_prod
-
--- Check database size
-SELECT pg_size_pretty(pg_database_size('blockchain_prod'));
-
--- Analyze query performance
-EXPLAIN ANALYZE SELECT * FROM blocks ORDER BY height DESC LIMIT 10;
-
--- Update statistics
-ANALYZE;
-```
-
-### Application Tuning
-
-1. **Adjust worker processes** in `docker-compose.prod.yml`
-2. **Tune database connection pool** via `DB_POOL_SIZE`
-3. **Configure Redis memory** via Redis configuration
-4. **Adjust rate limits** based on usage patterns
-
-## 🧪 Testing
-
-### Run Tests
-
-```bash
-# Install test dependencies
-pip install pytest pytest-cov pytest-mock
-
-# Run all tests
-pytest
-
-# Run with coverage
-pytest --cov=. --cov-report=html
-
-# Run specific test file
-pytest test_enhanced_mining_integration.py
-```
-
-### Load Testing
-
-```bash
-# Install Apache Bench
-sudo apt-get install apache2-utils
-
-# Test API endpoints
-ab -n 1000 -c 10 https://localhost/api/blockchain/info
-
-# Test with authentication
-ab -n 100 -c 5 -H "Authorization: Bearer <token>" \
-   https://localhost/api/blocks
-```
-
-## 📝 Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Add tests for new functionality
-5. Ensure all tests pass
-6. Submit a pull request
-
-## 📄 License
-
-This project is licensed under the MIT License - see the LICENSE file for details.
-
-## 🆘 Support
-
-For support and questions:
-
-1. Check the troubleshooting section
-2. Review logs in `./logs/` directory
-3. Open an issue on GitHub
-4. Contact the development team
-
-## 🔄 Changelog
-
-### Version 2.0.0 (Production Ready)
-- ✅ Enhanced security with JWT authentication
-- ✅ Comprehensive input validation
-- ✅ Production-ready Docker configuration
-- ✅ SSL/TLS support with Nginx
-- ✅ Health monitoring and metrics
-- ✅ Audit logging and security events
-- ✅ Rate limiting and DDoS protection
-- ✅ Database connection pooling
-- ✅ Automated deployment script
-- ✅ Comprehensive documentation
-
-### Version 1.0.0 (Initial Release)
-- Basic blockchain functionality
-- ASIC-resistant mining
-- P2P network
-- Wallet system
-- REST API
+Write requests are limited to 120 per socket address per minute and 600 in aggregate. Unrecognized write routes do not count. When a reverse proxy is used, this node sees the proxy address. Configure client-specific limiting at the proxy. The node does not use client-supplied forwarding headers for quota identity.

@@ -1,29 +1,21 @@
-FROM python:3.11-slim
-
+FROM node:24-bookworm-slim AS build
 WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY index.html ./
+COPY web ./web
+COPY shared ./shared
+RUN npm run build
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
-    gcc \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
-
-# Copy requirements and install Python dependencies
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-
-# Copy application code
-COPY . .
-
-# Create necessary directories
-RUN mkdir -p data logs
-
-# Expose port
-EXPOSE 5000
-
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD curl -f http://localhost:5000/api/health || exit 1
-
-# Run the application
-CMD ["python", "main.py"]
+FROM node:24-bookworm-slim
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=4173 DEMO_MINING=0 LEDGER_DIR=/app/data/testnet-3
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --omit=dev && mkdir -p /app/data/testnet-3 && chown -R node:node /app/data
+COPY --from=build /app/dist ./dist
+COPY shared ./shared
+COPY server ./server
+USER node
+EXPOSE 4173
+HEALTHCHECK --interval=30s --timeout=5s CMD ["node","-e","fetch('http://127.0.0.1:'+process.env.PORT+'/api/health').then(r=>{if(!r.ok)process.exitCode=1}).catch(()=>process.exitCode=1)"]
+CMD ["node", "server/http.js"]

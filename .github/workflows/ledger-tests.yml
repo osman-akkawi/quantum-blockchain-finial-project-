@@ -1,0 +1,81 @@
+name: Ledger verification
+on:
+  pull_request:
+  push:
+    branches: [main, quantum-ledger-v2.5-ci]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: npm run test:network
+        env:
+          PEER_DELAY_MS: "60"
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npx playwright-core install chromium --only-shell
+      - run: npm run test:browser
+      - if: runner.os == 'Linux'
+        run: node test/portable-chain.mjs produce portable-chain.json
+      - if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-test-blocks
+          path: portable-chain.json
+          retention-days: 1
+  validate-linux-blocks:
+    needs: test
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: signed-test-blocks
+      - run: node test/portable-chain.mjs verify portable-chain.json
+
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and check container
+        run: |
+          set -euo pipefail
+          docker build -t quantum-ledger:ci .
+          docker run --name ledger-ci -d -p 127.0.0.1:4173:4173 quantum-ledger:ci
+          trap 'docker logs ledger-ci; docker rm -f ledger-ci' EXIT
+          curl --fail --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:4173/api/health
+          curl --fail http://127.0.0.1:4173/ -o /dev/null
+  merge-check:
+    name: Ledger merge check
+    if: ${{ always() }}
+    needs: [test, validate-linux-blocks, container]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every verification job to pass
+        env:
+          PLATFORM_RESULT: ${{ needs.test.result }}
+          REPLAY_RESULT: ${{ needs.validate-linux-blocks.result }}
+          CONTAINER_RESULT: ${{ needs.container.result }}
+        run: |
+          test "$PLATFORM_RESULT" = success
+          test "$REPLAY_RESULT" = success
+          test "$CONTAINER_RESULT" = success

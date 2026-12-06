@@ -1,1 +1,0 @@
-2025-06-02 21:06:30,771 - security - WARNING - logging_config.py:143 - SECURITY: {'timestamp': '2025-06-02T18:06:30.771715', 'event_type': 'LOGIN_FAILURE', 'severity': 'WARNING', 'details': {'username': 'admin', 'ip': '127.0.0.1', 'user_agent': 'python-requests/2.31.0'}}

@@ -1,0 +1,39 @@
+{
+  "name": "quantum-v2",
+  "version": "2.5.0",
+  "description": "Quantum Ledger development testnet, browser wallet and node",
+  "main": "index.js",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "build": "vite build",
+    "start": "node server/http.js",
+    "test:browser": "node test/browser-demo.mjs",
+    "sync": "node server/sync.js",
+    "mine": "node server/miner.js",
+    "snapshot": "node server/snapshot.js",
+    "test:network": "node test/network-load.mjs",
+    "laptop": "node server/laptop.js",
+    "test:capacity": "node test/capacity.mjs",
+    "test:sites": "node test/verify-sites.mjs"
+  },
+  "keywords": [],
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": ">=24.22.3"
+  },
+  "dependencies": {
+    "@noble/hashes": "2.4.0",
+    "@noble/post-quantum": "0.7.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.2",
+    "vite": "8.4.1"
+  },
+  "private": true
+}
