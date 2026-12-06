@@ -1,0 +1,11 @@
+name: Runner startup smoke check
+on:
+  push:
+    branches: [quantum-ledger-v2.5-ci]
+permissions: {}
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo runner started
